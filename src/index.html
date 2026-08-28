@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>图片压缩格式转换</title>
+  <meta name="description" content="A lightning-fast native image format converter and compressor powered by Bun runtime.">
+</head>
+<body>
+
+  <header>
+    <div class="logo-container">
+      <div class="logo-text">图片压缩格式转换</div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Left panel: Settings -->
+    <section class="card" aria-label="转换设置">
+      <h2>转换设置</h2>
+
+      <div class="settings-group">
+        <label>输出格式</label>
+        <div class="format-selector" id="format-selector">
+          <button type="button" class="format-btn active" data-format="webp">WebP</button>
+          <button type="button" class="format-btn" data-format="jpeg">JPEG</button>
+          <button type="button" class="format-btn" data-format="png">PNG</button>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <label for="quality-range">压缩质量</label>
+          <span class="slider-val-badge" id="quality-badge">80%</span>
+        </div>
+        <div class="slider-container">
+          <input type="range" id="quality-range" min="1" max="100" value="80">
+        </div>
+      </div>
+
+      <!-- Advanced Resize Option -->
+      <div class="settings-group" style="border-top: 1px solid var(--border-color); padding-top: 1.25rem;">
+        <div class="resize-header" id="resize-toggle-container">
+          <label style="cursor: pointer;">调整尺寸 (Resize)</label>
+          <label class="switch">
+            <input type="checkbox" id="resize-switch">
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="resize-body hidden" id="resize-body">
+          <div class="settings-group">
+            <label for="resize-width">宽度 (px)</label>
+            <input type="number" id="resize-width" class="input-field" placeholder="自适应" min="1">
+          </div>
+          <div class="settings-group">
+            <label for="resize-height">高度 (px)</label>
+            <input type="number" id="resize-height" class="input-field" placeholder="自适应" min="1">
+          </div>
+          <div class="checkbox-container">
+            <input type="checkbox" id="keep-aspect" checked>
+            <label for="keep-aspect" style="text-transform: none; font-size: 0.8rem; font-weight: normal; cursor: pointer;">保持宽高比 (Aspect Ratio)</label>
+          </div>
+          <p style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.5rem;">
+            仅当原图尺寸超出设定值时生效 (防止小图放大幅变糊)
+          </p>
+        </div>
+      </div>
+
+      <!-- Saving target option -->
+      <div class="folder-save-section">
+        <label for="out-dir-input">保存到本地目录 (可选)</label>
+        <div style="display: flex; gap: 0.5rem;">
+          <input type="text" id="out-dir-input" class="input-field" placeholder="请选择保存路径..." readonly style="flex: 1; cursor: pointer;">
+          <button type="button" class="btn btn-secondary" id="btn-select-dir" style="padding: 0.6rem 1rem; font-size: 0.85rem; white-space: nowrap; box-shadow: none;">
+            选择目录
+          </button>
+          <button type="button" class="btn btn-secondary" id="btn-clear-dir" style="padding: 0.6rem 0.8rem; font-size: 0.85rem; white-space: nowrap; box-shadow: none;" title="清除目录">
+            清除
+          </button>
+        </div>
+        <p style="font-size: 0.75rem; color: var(--text-muted); margin-top: -0.25rem;">
+          选择后直接在服务器端保存，无需浏览器下载弹窗，适合批量处理。
+        </p>
+      </div>
+
+      <button type="button" class="btn" id="btn-process-all" disabled>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+        开始处理全部
+      </button>
+    </section>
+
+    <!-- Right panel: File List and Progress -->
+    <section class="card file-list-card" aria-label="文件列表">
+      <div class="file-list-header">
+        <h2>文件列表</h2>
+        <span class="file-list-count" id="file-count-badge">共 0 个文件</span>
+      </div>
+
+      <!-- Drag & Drop Zone -->
+      <div class="upload-zone" id="drop-zone">
+        <div class="upload-icon">⚡</div>
+        <div class="upload-text">拖拽图片到这里，或者 <span style="color: var(--primary); text-decoration: underline; font-weight: 600;">点击上传</span></div>
+        <div class="upload-subtext">支持 PNG, JPG, JPEG, WebP, AVIF, HEIC, GIF 等常见格式</div>
+        <input type="file" id="file-input" multiple accept="image/*">
+      </div>
+
+      <!-- List Container -->
+      <div class="file-list-container hidden" id="file-list-container">
+        <!-- Dynamically populated files -->
+      </div>
+
+      <!-- Empty state placeholder -->
+      <div class="placeholder-empty" id="placeholder-empty">
+        <div class="placeholder-empty-icon">📁</div>
+        <p>暂无文件，拖入或选择图片开始</p>
+      </div>
+
+      <!-- Action buttons for files -->
+      <div class="file-list-footer hidden" id="file-list-footer">
+        <div class="footer-left">
+          <button type="button" class="btn btn-secondary" id="btn-clear-all">清空列表</button>
+        </div>
+        <div class="footer-right">
+          <button type="button" class="btn btn-secondary" id="btn-download-zip" disabled>打包下载 (ZIP)</button>
+          <button type="button" class="btn" id="btn-save-disk" disabled>直接保存至磁盘</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+
+
+  <script>
+    // App State
+    let filesList = [];
+    let outputFormat = 'webp';
+    let qualityVal = 80;
+    let resizeEnabled = false;
+    let saveToFolderActive = false;
+
+    // DOM Elements
+    const dropZone = document.getElementById('drop-zone');
+    const fileInput = document.getElementById('file-input');
+    const fileListContainer = document.getElementById('file-list-container');
+    const placeholderEmpty = document.getElementById('placeholder-empty');
+    const fileListFooter = document.getElementById('file-list-footer');
+    const fileCountBadge = document.getElementById('file-count-badge');
+    const formatSelector = document.getElementById('format-selector');
+    const qualityRange = document.getElementById('quality-range');
+    const qualityBadge = document.getElementById('quality-badge');
+
+    const resizeSwitch = document.getElementById('resize-switch');
+    const resizeBody = document.getElementById('resize-body');
+    const resizeWidth = document.getElementById('resize-width');
+    const resizeHeight = document.getElementById('resize-height');
+    const keepAspect = document.getElementById('keep-aspect');
+    const outDirInput = document.getElementById('out-dir-input');
+    const btnSelectDir = document.getElementById('btn-select-dir');
+    const btnClearDir = document.getElementById('btn-clear-dir');
+
+    const btnProcessAll = document.getElementById('btn-process-all');
+    const btnClearAll = document.getElementById('btn-clear-all');
+    const btnDownloadZip = document.getElementById('btn-download-zip');
+    const btnSaveDisk = document.getElementById('btn-save-disk');
+
+    // Fetch initial config from backend
+    async function fetchInitialConfig() {
+      try {
+        const res = await fetch('/api/config');
+        if (res.ok) {
+          const config = await res.json();
+          // We no longer prefill the directory automatically to force selection.
+        }
+      } catch (err) {
+        console.warn('Cannot fetch initial configuration:', err);
+      }
+    }
+
+    // Run on startup
+    window.addEventListener('DOMContentLoaded', fetchInitialConfig);
+
+    // Format Selector events
+    formatSelector.addEventListener('click', (e) => {
+      const btn = e.target.closest('.format-btn');
+      if (!btn) return;
+
+      formatSelector.querySelectorAll('.format-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      outputFormat = btn.dataset.format;
+
+      // If we change format, reset processed status since parameters changed
+      resetProcessedStatuses();
+    });
+
+    // Quality slider event
+    qualityRange.addEventListener('input', (e) => {
+      qualityVal = parseInt(e.target.value);
+      qualityBadge.textContent = `${qualityVal}%`;
+    });
+
+    qualityRange.addEventListener('change', () => {
+      resetProcessedStatuses();
+    });
+
+    // Resize Switch events
+    resizeSwitch.addEventListener('change', (e) => {
+      resizeEnabled = e.target.checked;
+      if (resizeEnabled) {
+        resizeBody.classList.remove('hidden');
+      } else {
+        resizeBody.classList.add('hidden');
+      }
+      resetProcessedStatuses();
+    });
+
+    [resizeWidth, resizeHeight].forEach(input => {
+      input.addEventListener('change', () => resetProcessedStatuses());
+    });
+    keepAspect.addEventListener('change', () => resetProcessedStatuses());
+    outDirInput.addEventListener('input', () => {
+      resetProcessedStatuses();
+    });
+
+    // Drag and Drop support
+    dropZone.addEventListener('click', () => fileInput.click());
+
+    fileInput.addEventListener('change', (e) => {
+      handleFiles(e.target.files);
+      fileInput.value = ''; // clear value for re-selection
+    });
+
+    dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropZone.classList.add('dragover');
+    });
+
+    ['dragleave', 'dragend'].forEach(eventName => {
+      dropZone.addEventListener(eventName, () => {
+        dropZone.classList.remove('dragover');
+      });
+    });
+
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('dragover');
+      handleFiles(e.dataTransfer.files);
+    });
+
+    // Helper functions
+    function formatBytes(bytes) {
+      if (bytes === 0) return '0 Bytes';
+      const k = 1024;
+      const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+    }
+
+    function calculateSavings(original, processed) {
+      if (!original || !processed) return '';
+      const diff = original - processed;
+      if (diff <= 0) {
+        const inc = Math.round((Math.abs(diff) / original) * 100);
+        return `+${inc}%`;
+      }
+      const pct = Math.round((diff / original) * 100);
+      return `-${pct}%`;
+    }
+
+    function resetProcessedStatuses() {
+      filesList.forEach(item => {
+        if (item.status === 'success' || item.status === 'error') {
+          item.status = 'ready';
+          item.processedBlob = null;
+          item.processedSize = null;
+          item.processedSizeStr = null;
+          item.savingsPct = null;
+          item.errorMessage = null;
+        }
+      });
+      renderList();
+      updateActionButtons();
+    }
+
+    // Process Files
+    function handleFiles(files) {
+      const allowedImageTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/gif', 'image/avif', 'image/heic', 'image/tiff', 'image/bmp'];
+
+      Array.from(files).forEach(file => {
+        // Simple client check, HEIC/AVIF might have empty types in some browsers but we will still allow them by extension
+        const ext = file.name.substring(file.name.lastIndexOf('.')).toLowerCase();
+        const isValidExt = ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.avif', '.heic', '.tiff', '.bmp'].includes(ext);
+
+        if (!allowedImageTypes.includes(file.type) && !isValidExt) {
+          alert(`文件 "${file.name}" 似乎不是支持的图片格式，已跳过。`);
+          return;
+        }
+
+        // Avoid adding duplicate files by name and size
+        if (filesList.some(item => item.name === file.name && item.originalSize === file.size)) {
+          return;
+        }
+
+        const id = 'img_' + Math.random().toString(36).substring(2, 9) + '_' + Date.now();
+        const previewUrl = URL.createObjectURL(file);
+
+        filesList.push({
+          id,
+          file,
+          name: file.name,
+          originalSize: file.size,
+          originalSizeStr: formatBytes(file.size),
+          status: 'ready',
+          errorMessage: null,
+          previewUrl,
+          processedBlob: null,
+          processedSize: null,
+          processedSizeStr: null,
+          savingsPct: null
+        });
+      });
+
+      renderList();
+      updateActionButtons();
+    }
+
+    function removeFile(id) {
+      const idx = filesList.findIndex(item => item.id === id);
+      if (idx !== -1) {
+        const item = filesList[idx];
+        if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+        filesList.splice(idx, 1);
+      }
+      renderList();
+      updateActionButtons();
+    }
+
+    function clearAll() {
+      filesList.forEach(item => {
+        if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+      });
+      filesList = [];
+      renderList();
+      updateActionButtons();
+    }
+
+    function renderList() {
+      if (filesList.length === 0) {
+        fileListContainer.classList.add('hidden');
+        placeholderEmpty.classList.remove('hidden');
+        fileListFooter.classList.add('hidden');
+        fileCountBadge.textContent = '共 0 个文件';
+        return;
+      }
+
+      placeholderEmpty.classList.add('hidden');
+      fileListContainer.classList.remove('hidden');
+      fileListFooter.classList.remove('hidden');
+      fileCountBadge.textContent = `共 ${filesList.length} 个文件`;
+
+      // Instead of rebuilding DOM entirely and losing state, let's update list
+      // For simplicity, we rewrite list innerHTML, but we preserve elements' data
+      fileListContainer.innerHTML = '';
+
+      filesList.forEach(item => {
+        const row = document.createElement('div');
+        row.className = `file-item`;
+        row.id = item.id;
+
+        let statusHtml = '';
+        if (item.status === 'ready') {
+          statusHtml = `<span class="status-badge ready">⚡ 准备就绪</span>`;
+        } else if (item.status === 'processing') {
+          statusHtml = `<span class="status-badge processing"><span class="spinner"></span> 转换中...</span>`;
+        } else if (item.status === 'success') {
+          statusHtml = `<span class="status-badge success">✓ 完成</span>`;
+        } else if (item.status === 'error') {
+          statusHtml = `<span class="status-badge error" title="${item.errorMessage || 'Unknown Error'}">✗ 失败</span>`;
+        }
+
+        let savingsHtml = '';
+        if (item.status === 'success' && item.processedSizeStr) {
+          savingsHtml = `
+            <span class="file-size-new">${item.processedSizeStr}</span>
+            <span class="savings-pct">${item.savingsPct}</span>
+          `;
+        } else if (item.status === 'error') {
+          savingsHtml = `<span style="font-size: 0.75rem; color: var(--text-error); font-weight: 500;">处理失败</span>`;
+        } else {
+          savingsHtml = `<span style="font-size: 0.75rem; color: var(--text-muted);">等待中</span>`;
+        }
+
+        const downloadDisabled = item.status !== 'success' || !item.processedBlob;
+
+        row.innerHTML = `
+          <img src="${item.previewUrl}" alt="Preview" class="file-preview">
+          <div class="file-info">
+            <span class="file-name" title="${item.name}">${item.name}</span>
+            <span class="file-size-orig">${item.originalSizeStr}</span>
+          </div>
+          <div class="file-status-col">${statusHtml}</div>
+          <div class="file-savings-col">${savingsHtml}</div>
+          <div class="file-actions-col">
+            <button type="button" class="btn-icon" title="下载单个文件" ${downloadDisabled ? 'disabled' : ''} onclick="downloadSingle('${item.id}')">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+            </button>
+            <button type="button" class="btn-icon delete" title="删除文件" onclick="removeFile('${item.id}')">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
+            </button>
+          </div>
+        `;
+
+        fileListContainer.appendChild(row);
+      });
+    }
+
+    function updateActionButtons() {
+      const hasFiles = filesList.length > 0;
+      btnProcessAll.disabled = !hasFiles;
+
+      const hasCompleted = filesList.some(item => item.status === 'success');
+      const hasLocalDir = outDirInput.value.trim().length > 0;
+
+      // Direct save requires both completed files and a valid local directory
+      btnSaveDisk.disabled = !hasCompleted || !hasLocalDir;
+
+      // Pack ZIP requires completed files that have a client-side blob
+      const hasBlobs = filesList.some(item => item.status === 'success' && item.processedBlob);
+      btnDownloadZip.disabled = !hasBlobs;
+    }
+
+    function updateItemUI(item) {
+      const row = document.getElementById(item.id);
+      if (!row) return;
+
+      // Update status
+      const statusCol = row.querySelector('.file-status-col');
+      let statusHtml = '';
+      if (item.status === 'processing') {
+        statusHtml = `<span class="status-badge processing"><span class="spinner"></span> 转换中...</span>`;
+      } else if (item.status === 'success') {
+        statusHtml = `<span class="status-badge success">✓ 完成</span>`;
+      } else if (item.status === 'error') {
+        statusHtml = `<span class="status-badge error" title="${item.errorMessage || 'Unknown Error'}">✗ 失败</span>`;
+      }
+      statusCol.innerHTML = statusHtml;
+
+      // Update savings
+      const savingsCol = row.querySelector('.file-savings-col');
+      let savingsHtml = '';
+      if (item.status === 'success' && item.processedSizeStr) {
+        savingsHtml = `
+          <span class="file-size-new">${item.processedSizeStr}</span>
+          <span class="savings-pct">${item.savingsPct}</span>
+        `;
+      } else if (item.status === 'error') {
+        savingsHtml = `<span style="font-size: 0.75rem; color: var(--text-error); font-weight: 500;">处理失败</span>`;
+      } else {
+        savingsHtml = `<span style="font-size: 0.75rem; color: var(--text-muted);">等待中</span>`;
+      }
+      savingsCol.innerHTML = savingsHtml;
+
+      // Update download icon state
+      const downloadBtn = row.querySelector('.file-actions-col button:first-child');
+      if (item.status === 'success' && item.processedBlob) {
+        downloadBtn.disabled = false;
+      } else {
+        downloadBtn.disabled = true;
+      }
+    }
+
+    // Convert API Call
+    async function convertFile(item, forceLocalSave = false) {
+      item.status = 'processing';
+      updateItemUI(item);
+
+      try {
+        const queryParams = new URLSearchParams({
+          format: outputFormat,
+          quality: qualityVal,
+        });
+
+        if (resizeEnabled) {
+          const w = resizeWidth.value;
+          const h = resizeHeight.value;
+          if (w) queryParams.set('width', w);
+          if (h) queryParams.set('height', h);
+          queryParams.set('keepAspect', keepAspect.checked ? 'true' : 'false');
+        }
+
+        // If saving locally (server-side disk write)
+        const outputDir = outDirInput.value.trim();
+        const isServerSave = forceLocalSave && outputDir.length > 0;
+
+        if (isServerSave) {
+          queryParams.set('saveDir', outputDir);
+          const baseName = item.name.substring(0, item.name.lastIndexOf('.')) || item.name;
+          queryParams.set('fileName', `${baseName}.${outputFormat}`);
+        }
+
+        const response = await fetch(`/api/convert?${queryParams.toString()}`, {
+          method: 'POST',
+          body: item.file
+        });
+
+        if (!response.ok) {
+          const errText = await response.text();
+          throw new Error(errText || '转换失败');
+        }
+
+        if (isServerSave) {
+          const result = await response.json();
+          item.status = 'success';
+          item.processedBlob = null; // saved directly, no blob on client needed
+          item.processedSize = result.size;
+          item.processedSizeStr = formatBytes(result.size);
+          item.savingsPct = calculateSavings(item.originalSize, result.size);
+        } else {
+          const blob = await response.blob();
+          item.status = 'success';
+          item.processedBlob = blob;
+          item.processedSize = blob.size;
+          item.processedSizeStr = formatBytes(blob.size);
+          item.savingsPct = calculateSavings(item.originalSize, blob.size);
+        }
+      } catch (err) {
+        console.error(err);
+        item.status = 'error';
+        item.errorMessage = err.message || '未知错误';
+      }
+
+      updateItemUI(item);
+    }
+
+    // Individual download handler
+    window.downloadSingle = function(id) {
+      const item = filesList.find(i => i.id === id);
+      if (!item || !item.processedBlob) return;
+
+      const url = URL.createObjectURL(item.processedBlob);
+      const a = document.createElement('a');
+      a.href = url;
+      const baseName = item.name.substring(0, item.name.lastIndexOf('.')) || item.name;
+      a.download = `${baseName}.${outputFormat}`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    };
+
+    // Event Handlers for buttons
+    btnProcessAll.addEventListener('click', async () => {
+      btnProcessAll.disabled = true;
+      btnClearAll.disabled = true;
+      dropZone.style.pointerEvents = 'none';
+
+      // If output directory is specified, save directly on the server side
+      const hasLocalDir = outDirInput.value.trim().length > 0;
+      for (const item of filesList) {
+        if (item.status === 'ready' || item.status === 'error') {
+          await convertFile(item, hasLocalDir);
+        }
+      }
+
+      btnProcessAll.disabled = false;
+      btnClearAll.disabled = false;
+      dropZone.style.pointerEvents = 'auto';
+      updateActionButtons();
+    });
+
+    // Directly write to local disk
+    btnSaveDisk.addEventListener('click', async () => {
+      const outputDir = outDirInput.value.trim();
+      if (!outputDir) {
+        alert('请输入保存本地目录的路径！');
+        return;
+      }
+
+      btnSaveDisk.disabled = true;
+      let savedCount = 0;
+      let errCount = 0;
+
+      // For all successfully completed items on client, we can send a save-local request
+      // Or we can just re-process them with the saveDir parameter.
+      // Let's do a bulk save-local API endpoint: /api/save-local
+      // We send the list of files to save (we need to send the blobs we already converted, or let the server save what we send).
+      // Wait, we can send the converted blobs to the server, and the server writes them.
+      // That is extremely fast and robust because we already have the blobs on client!
+      // Endpoint: POST /api/save-local
+      // Payload: FormData with target path and files.
+      const formData = new FormData();
+      formData.append('saveDir', outputDir);
+
+      filesList.forEach((item, index) => {
+        if (item.status === 'success' && item.processedBlob) {
+          const baseName = item.name.substring(0, item.name.lastIndexOf('.')) || item.name;
+          formData.append(`files`, item.processedBlob, `${baseName}.${outputFormat}`);
+        }
+      });
+
+      try {
+        const response = await fetch('/api/save-local', {
+          method: 'POST',
+          body: formData
+        });
+
+        if (!response.ok) {
+          throw new Error(await response.text() || '保存失败');
+        }
+
+        const result = await response.json();
+        alert(`成功保存 ${result.savedCount} 个文件到目录: ${result.saveDir}`);
+      } catch (err) {
+        console.error(err);
+        alert(`保存到磁盘失败: ${err.message}`);
+      } finally {
+        btnSaveDisk.disabled = false;
+      }
+    });
+
+    // ZIP Pack download handler
+    btnDownloadZip.addEventListener('click', async () => {
+      if (typeof JSZip === 'undefined') {
+        alert('JSZip 库未加载成功，无法打包。系统将尝试并行下载各个文件。');
+        downloadAllOneByOne();
+        return;
+      }
+
+      btnDownloadZip.disabled = true;
+      btnDownloadZip.textContent = '打包中...';
+
+      try {
+        const zip = new JSZip();
+        let addedCount = 0;
+
+        filesList.forEach(item => {
+          if (item.status === 'success' && item.processedBlob) {
+            const baseName = item.name.substring(0, item.name.lastIndexOf('.')) || item.name;
+            const fileName = `${baseName}.${outputFormat}`;
+            zip.file(fileName, item.processedBlob);
+            addedCount++;
+          }
+        });
+
+        if (addedCount === 0) {
+          alert('没有转换成功的文件可供打包！');
+          return;
+        }
+
+        const zipBlob = await zip.generateAsync({ type: 'blob' });
+        const url = URL.createObjectURL(zipBlob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `bun_converted_images_${Date.now()}.zip`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      } catch (err) {
+        console.error('ZIP generation failed:', err);
+        alert('打包 ZIP 失败，将采用逐个下载。');
+        downloadAllOneByOne();
+      } finally {
+        btnDownloadZip.disabled = false;
+        btnDownloadZip.textContent = '打包下载 (ZIP)';
+      }
+    });
+
+    function downloadAllOneByOne() {
+      filesList.forEach(item => {
+        if (item.status === 'success' && item.processedBlob) {
+          downloadSingle(item.id);
+        }
+      });
+    }
+
+    btnSelectDir.addEventListener('click', async () => {
+      btnSelectDir.disabled = true;
+      const originalText = btnSelectDir.textContent;
+      btnSelectDir.textContent = '选择中...';
+      try {
+        const res = await fetch('/api/select-dir', { method: 'POST' });
+        if (res.ok) {
+          const result = await res.json();
+          if (result.success && result.selectedDir) {
+            outDirInput.value = result.selectedDir;
+            resetProcessedStatuses();
+          }
+        }
+      } catch (err) {
+        console.error('选择目录失败:', err);
+      } finally {
+        btnSelectDir.disabled = false;
+        btnSelectDir.textContent = originalText;
+      }
+    });
+
+    outDirInput.addEventListener('click', () => {
+      btnSelectDir.click();
+    });
+
+    btnClearDir.addEventListener('click', () => {
+      outDirInput.value = '';
+      resetProcessedStatuses();
+    });
+
+    btnClearAll.addEventListener('click', clearAll);
+
+    // Exposures for HTML attributes inline functions
+    window.removeFile = removeFile;
+  </script>
+</body>
+</html>
