@@ -72,8 +72,6 @@ bun run build:all
 
 执行后将在 `dist/` 文件夹下生成以下平台对应的独立执行程序：
 - `dist/bun-img-macos-arm64` (Apple Silicon 芯片 macOS 机器)
-- `dist/bun-img-macos-x64` (Intel 芯片 macOS 机器)
-- `dist/bun-img-linux-x64` (Linux 服务器/桌面机器)
 - `dist/bun-img-windows-x64.exe` (Windows 机器)
 
 ---
